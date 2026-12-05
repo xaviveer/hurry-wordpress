@@ -4,7 +4,7 @@ Tags: woocommerce, checkout, conversion
 Requires at least: 5.8
 Tested up to: 6.6
 Requires PHP: 7.4
-Stable tag: 1.5.5
+Stable tag: 1.6.0
 License: GPLv2 or later
 
 Replaces the WooCommerce checkout with the Hurrry hosted checkout, using the same payload as the Shopify integration, and guards the WooCommerce checkout on the server so it is never shown.
@@ -84,6 +84,11 @@ In the browser console: `Hurrry.status()`, `Hurrry.signals()`, `Hurrry.go()`, `H
 Mark any element with `data-hurrry-checkout` to have it treated as a checkout button, or `data-hurrry-ignore` to leave it alone.
 
 == Changelog ==
+
+= 1.6.0 =
+* New, optional: orders paid in the Hurrry checkout can also be created as WooCommerce orders (WooCommerce > Hurrry Checkout > Orders in WooCommerce). They carry the products, the customer and the charged totals, are marked as paid and reduce stock. Refunds made in Hurrry are added to the order, and completing the order in WooCommerce marks it as shipped in Hurrry, with the tracking number when a shipment tracking plugin stored one.
+* Ticking the option links the site with Hurrry on its own, with no keys to copy: Hurrry sends the orders through its signed, retried webhooks.
+* The cart payload now carries the variation id of each line (variantId), so a variation without SKU is recreated as the exact variation.
 
 = 1.5.5 =
 * Checkout links are now protected by a short-lived, single-use token. The script keeps the prepared checkout URL for two minutes and renews it in the background while the shopper is on the page, so the checkout button stays instant.

@@ -2241,6 +2241,7 @@
       return {
         productId: productId,
         sku: li.sku || "",
+        variantId: li.variant_id ? String(li.variant_id) : "",
         name: li.product_title + (li.variant_title ? " - " + li.variant_title : ""),
         imageUrl: li.image || (li.featured_image ? li.featured_image.url : "") || "",
         quantity: qty,

@@ -90,6 +90,7 @@ class Hurrry_Payload {
 			$items[] = array(
 				'productId'  => $product_id,
 				'sku'        => $sku,
+				'variantId'  => ! empty( $li['variant_id'] ) ? (string) (int) $li['variant_id'] : '',
 				'name'       => $name,
 				'imageUrl'   => $image,
 				'quantity'   => $qty,

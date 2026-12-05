@@ -36,6 +36,9 @@ class Hurrry_Settings {
 		'fallback_to_store'       => 'no',
 		'iframe'                  => 'no',
 		'debug'                   => 'no',
+		// Orders paid in Hurrry also created as WooCommerce orders (Hurrry_Order_Sync).
+		'sync_orders'             => 'no',
+		'sync_emails'             => 'no',
 		'preload_debounce_ms'     => 200,
 		'fetch_timeout_ms'        => 8000,
 		'retries'                 => 5,
@@ -123,7 +126,7 @@ class Hurrry_Settings {
 		$input = is_array( $input ) ? $input : array();
 		$out   = self::DEFAULTS;
 
-		foreach ( array( 'enabled', 'server_gate', 'lock_gateways', 'hide_express', 'overlay', 'track_initiate_checkout', 'fallback_to_store', 'iframe', 'debug' ) as $flag ) {
+		foreach ( array( 'enabled', 'server_gate', 'lock_gateways', 'hide_express', 'overlay', 'track_initiate_checkout', 'fallback_to_store', 'iframe', 'debug', 'sync_orders', 'sync_emails' ) as $flag ) {
 			$out[ $flag ] = isset( $input[ $flag ] ) ? 'yes' : 'no';
 		}
 
@@ -321,6 +324,9 @@ class Hurrry_Settings {
 				echo esc_html( sprintf( __( 'Caches purged (%s cache plugins found).', 'hurrry-checkout' ), $extra ) );
 				?>
 				</p></div>
+			<?php elseif ( 'sync' === $notice && is_array( Hurrry_Order_Sync::status() ) ) : ?>
+				<?php $sync_status = Hurrry_Order_Sync::status(); ?>
+				<div class="notice <?php echo ! empty( $sync_status['ok'] ) ? 'notice-success' : 'notice-error'; ?> is-dismissible"><p><?php echo esc_html( $sync_status['msg'] ); ?></p></div>
 			<?php elseif ( 'tested' === $notice && is_array( $test ) ) : ?>
 				<div class="notice <?php echo ! empty( $test['ok'] ) ? 'notice-success' : 'notice-error'; ?> is-dismissible"><p><?php echo esc_html( $test['msg'] ); ?></p></div>
 			<?php endif; ?>
@@ -342,6 +348,7 @@ class Hurrry_Settings {
 							<?php endif; ?>
 						</td></tr>
 						<tr><td><?php esc_html_e( 'Server-side guard', 'hurrry-checkout' ); ?></td><td><?php echo 'yes' === $s['server_gate'] && 'yes' === $s['enabled'] ? '<span style="color:#00a32a">&#9679; ' . esc_html__( 'Active', 'hurrry-checkout' ) . '</span>' : '<span style="color:#b32d2e">&#9679; ' . esc_html__( 'Off', 'hurrry-checkout' ) . '</span>'; ?></td></tr>
+						<tr><td><?php esc_html_e( 'Orders in WooCommerce', 'hurrry-checkout' ); ?></td><td><?php $this->render_sync_status( $s ); ?></td></tr>
 						<tr><td><?php esc_html_e( 'Preview the WooCommerce checkout', 'hurrry-checkout' ); ?></td><td><span class="description"><?php esc_html_e( 'Store managers can open', 'hurrry-checkout' ); ?> <code><?php echo esc_html( add_query_arg( 'hurrry_bypass', '1', function_exists( 'wc_get_checkout_url' ) ? wc_get_checkout_url() : home_url( '/checkout/' ) ) ); ?></code> <?php esc_html_e( 'to see the native checkout for one hour; the same URL with hurrry_bypass=0 ends it. Shoppers are never affected.', 'hurrry-checkout' ); ?></span></td></tr>
 					</tbody>
 				</table>
@@ -392,6 +399,21 @@ class Hurrry_Settings {
 								<input type="checkbox" name="<?php echo esc_attr( $key ); ?>[overlay]" value="yes" <?php checked( $s['overlay'], 'yes' ); ?> />
 								<strong><?php esc_html_e( 'Show a “taking you to the secure checkout” overlay on click', 'hurrry-checkout' ); ?></strong>
 								<span class="description"><?php esc_html_e( '— immediate feedback, blocks double taps.', 'hurrry-checkout' ); ?></span>
+							</label>
+						</td>
+					</tr>
+					<tr>
+						<th scope="row"><?php esc_html_e( 'Orders in WooCommerce', 'hurrry-checkout' ); ?></th>
+						<td>
+							<label style="display:block;margin-bottom:6px">
+								<input type="checkbox" name="<?php echo esc_attr( $key ); ?>[sync_orders]" value="yes" <?php checked( $s['sync_orders'], 'yes' ); ?> />
+								<strong><?php esc_html_e( 'Create the orders paid in Hurrry as WooCommerce orders', 'hurrry-checkout' ); ?></strong>
+								<span class="description"><?php esc_html_e( '— each paid order appears in WooCommerce > Orders with its products, customer and totals, marked as paid, and stock is reduced. Refunds made in Hurrry are added to the order, and completing the order here marks it as shipped in Hurrry. Saving with this box ticked links the site with Hurrry on its own.', 'hurrry-checkout' ); ?></span>
+							</label>
+							<label style="display:block">
+								<input type="checkbox" name="<?php echo esc_attr( $key ); ?>[sync_emails]" value="yes" <?php checked( $s['sync_emails'], 'yes' ); ?> />
+								<?php esc_html_e( 'Also send the WooCommerce emails to the customer for these orders', 'hurrry-checkout' ); ?>
+								<span class="description"><?php esc_html_e( '(off by default: Hurrry already confirms the purchase. The new order email to the store is always sent.)', 'hurrry-checkout' ); ?></span>
 							</label>
 						</td>
 					</tr>
@@ -477,6 +499,32 @@ class Hurrry_Settings {
 			<?php $this->render_diagnostics(); ?>
 		</div>
 		<?php
+	}
+
+	/**
+	 * Whether paid orders are reaching WooCommerce, and the button to link again.
+	 *
+	 * @param array $s Settings.
+	 */
+	private function render_sync_status( $s ) {
+		$link   = Hurrry_Order_Sync::link();
+		$status = Hurrry_Order_Sync::status();
+		$on     = 'yes' === $s['sync_orders'];
+
+		if ( ! $on ) {
+			echo '<span style="color:#50575e">&#9679; ' . esc_html__( 'Off', 'hurrry-checkout' ) . '</span>';
+			return;
+		}
+		if ( null !== $link ) {
+			echo '<span style="color:#00a32a">&#9679; ' . esc_html__( 'Linked with Hurrry', 'hurrry-checkout' ) . '</span> ';
+			echo '<span class="description">' . esc_html( human_time_diff( (int) $link['linked_at'] ) ) . ' ago</span>';
+		} else {
+			echo '<strong style="color:#b32d2e">&#9679; ' . esc_html__( 'Not linked: orders are not being created.', 'hurrry-checkout' ) . '</strong>';
+			if ( is_array( $status ) && empty( $status['ok'] ) ) {
+				echo '<br><span class="description">' . esc_html( $status['msg'] ) . '</span>';
+			}
+		}
+		echo ' <a class="button button-small" href="' . esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=hurrry_sync_connect' ), 'hurrry_sync_connect' ) ) . '">' . esc_html__( 'Link again', 'hurrry-checkout' ) . '</a>';
 	}
 
 	/**
