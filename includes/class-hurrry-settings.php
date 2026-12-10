@@ -119,6 +119,25 @@ class Hurrry_Settings {
 	}
 
 	/**
+	 * Languages the Hurrry checkout is translated into: code => own name.
+	 *
+	 * @return array
+	 */
+	public static function checkout_languages() {
+		return array(
+			'es' => 'Español',
+			'en' => 'English',
+			'fr' => 'Français',
+			'it' => 'Italiano',
+			'de' => 'Deutsch',
+			'pl' => 'Polski',
+			'nb' => 'Norsk bokmål',
+			'sv' => 'Svenska',
+			'fi' => 'Suomi',
+		);
+	}
+
+	/**
 	 * @param array $input Raw posted settings.
 	 * @return array
 	 */
@@ -131,7 +150,8 @@ class Hurrry_Settings {
 		}
 
 		$out['endpoint']      = isset( $input['endpoint'] ) ? esc_url_raw( trim( $input['endpoint'] ) ) : '';
-		$out['default_lang']  = isset( $input['default_lang'] ) ? sanitize_text_field( $input['default_lang'] ) : '';
+		$lang                 = isset( $input['default_lang'] ) ? strtolower( trim( sanitize_text_field( $input['default_lang'] ) ) ) : '';
+		$out['default_lang']  = array_key_exists( $lang, self::checkout_languages() ) ? $lang : '';
 		$out['google_ads_id'] = isset( $input['google_ads_id'] ) ? sanitize_text_field( $input['google_ads_id'] ) : '';
 		$out['meta_pixel_id'] = isset( $input['meta_pixel_id'] ) ? preg_replace( '/\D+/', '', (string) $input['meta_pixel_id'] ) : '';
 		$out['notes']         = isset( $input['notes'] ) ? sanitize_text_field( $input['notes'] ) : self::DEFAULTS['notes'];
@@ -420,8 +440,13 @@ class Hurrry_Settings {
 					<tr>
 						<th scope="row"><label for="hurrry-lang"><?php esc_html_e( 'Default language', 'hurrry-checkout' ); ?></label></th>
 						<td>
-							<input type="text" id="hurrry-lang" class="small-text" name="<?php echo esc_attr( $key ); ?>[default_lang]" value="<?php echo esc_attr( $s['default_lang'] ); ?>" placeholder="es" />
-							<p class="description"><?php esc_html_e( 'Appended to the returned URL as defaultLang. Leave empty to let the checkout decide.', 'hurrry-checkout' ); ?></p>
+							<select id="hurrry-lang" name="<?php echo esc_attr( $key ); ?>[default_lang]">
+								<option value="" <?php selected( (string) $s['default_lang'], '' ); ?>><?php esc_html_e( 'Automatic (the checkout decides)', 'hurrry-checkout' ); ?></option>
+								<?php foreach ( self::checkout_languages() as $code => $label ) : ?>
+									<option value="<?php echo esc_attr( $code ); ?>" <?php selected( (string) $s['default_lang'], $code ); ?>><?php echo esc_html( $label . ' (' . $code . ')' ); ?></option>
+								<?php endforeach; ?>
+							</select>
+							<p class="description"><?php esc_html_e( 'Language the checkout opens in. Automatic lets the checkout pick it from the shopper\'s browser.', 'hurrry-checkout' ); ?></p>
 						</td>
 					</tr>
 					<tr>

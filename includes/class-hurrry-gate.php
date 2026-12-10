@@ -610,7 +610,48 @@ JS;
 				'retry'       => 'Tentar novamente',
 				'back'        => 'Voltar ao carrinho',
 			),
+			'pl' => array(
+				'title'       => 'Chwileczkę…',
+				'body'        => 'Przenosimy Cię do bezpiecznej płatności.',
+				'wait'        => 'Trwa to dłużej niż zwykle. Dotknij tutaj, jeśli nic się nie dzieje.',
+				'error_title' => 'Nie udało się otworzyć płatności',
+				'error_body'  => 'Spróbuj ponownie za kilka sekund. Twój koszyk jest zapisany.',
+				'retry'       => 'Spróbuj ponownie',
+				'back'        => 'Wróć do koszyka',
+			),
+			'nb' => array(
+				'title'       => 'Et øyeblikk…',
+				'body'        => 'Vi sender deg til sikker betaling.',
+				'wait'        => 'Dette tar lengre tid enn vanlig. Trykk her hvis ingenting skjer.',
+				'error_title' => 'Vi kunne ikke åpne betalingen',
+				'error_body'  => 'Prøv igjen om noen sekunder. Handlekurven din er lagret.',
+				'retry'       => 'Prøv igjen',
+				'back'        => 'Tilbake til handlekurven',
+			),
+			'sv' => array(
+				'title'       => 'Ett ögonblick…',
+				'body'        => 'Vi tar dig till den säkra betalningen.',
+				'wait'        => 'Det tar längre tid än vanligt. Tryck här om inget händer.',
+				'error_title' => 'Vi kunde inte öppna betalningen',
+				'error_body'  => 'Försök igen om några sekunder. Din varukorg är sparad.',
+				'retry'       => 'Försök igen',
+				'back'        => 'Tillbaka till varukorgen',
+			),
+			'fi' => array(
+				'title'       => 'Hetkinen…',
+				'body'        => 'Siirrämme sinut turvalliseen maksuun.',
+				'wait'        => 'Tämä kestää tavallista kauemmin. Napauta tästä, jos mitään ei tapahdu.',
+				'error_title' => 'Maksua ei voitu avata',
+				'error_body'  => 'Yritä uudelleen muutaman sekunnin kuluttua. Ostoskorisi on tallessa.',
+				'retry'       => 'Yritä uudelleen',
+				'back'        => 'Takaisin ostoskoriin',
+			),
 		);
+
+		// Norwegian sites report nb_NO, nn_NO or plain "no".
+		if ( 'nn' === $lang || 'no' === $lang ) {
+			$lang = 'nb';
+		}
 
 		$texts = isset( $all[ $lang ] ) ? $all[ $lang ] : $all['en'];
 
