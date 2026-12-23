@@ -4,7 +4,7 @@ Tags: woocommerce, checkout, conversion
 Requires at least: 5.8
 Tested up to: 6.6
 Requires PHP: 7.4
-Stable tag: 1.6.0
+Stable tag: 1.7.0
 License: GPLv2 or later
 
 Replaces the WooCommerce checkout with the Hurrry hosted checkout, using the same payload as the Shopify integration, and guards the WooCommerce checkout on the server so it is never shown.
@@ -84,6 +84,12 @@ In the browser console: `Hurrry.status()`, `Hurrry.signals()`, `Hurrry.go()`, `H
 Mark any element with `data-hurrry-checkout` to have it treated as a checkout button, or `data-hurrry-ignore` to leave it alone.
 
 == Changelog ==
+
+= 1.7.0 =
+* New, optional: product subscriptions ("subscribe and save") billed by Hurrry. In the product editor (General tab) tick "Hurrry subscription", list the delivery frequencies (for example 2w, 1m, 2m) and, if you want, a discount. The product page then lets the shopper choose between a one-time purchase and a frequency; the cart shows the choice and the discounted price.
+* Hurrry charges every renewal with the saved card and sends it back as a paid order, exactly like any other sale when "Orders in WooCommerce" is on. Renewal orders carry a note and the subscription id. The shopper pauses, changes or cancels from a link Hurrry emails them.
+* Product subscriptions also have to be turned on for the shop in the Hurrry panel (Subscriptions > Settings and plans). Until then a product with frequencies is still sold, as a one-time purchase. The "WooCommerce Subscriptions" extension is not needed and is not used.
+* Nothing changes for products without frequencies.
 
 = 1.6.0 =
 * New, optional: orders paid in the Hurrry checkout can also be created as WooCommerce orders (WooCommerce > Hurrry Checkout > Orders in WooCommerce). They carry the products, the customer and the charged totals, are marked as paid and reduce stock. Refunds made in Hurrry are added to the order, and completing the order in WooCommerce marks it as shipped in Hurrry, with the tracking number when a shipment tracking plugin stored one.

@@ -3,7 +3,7 @@
  * Plugin Name:       Hurrry Checkout
  * Plugin URI:        https://hurrry.com/
  * Description:       Replaces the WooCommerce checkout with the Hurrry hosted checkout. Builds the exact same payload as the Shopify hurry.js integration and guards the WooCommerce checkout page on the server so it is never shown.
- * Version:           1.6.0
+ * Version:           1.7.0
  * Requires at least: 5.8
  * Requires PHP:      7.4
  * Author:            Hurrry
@@ -19,7 +19,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'HURRRY_VERSION', '1.6.0' );
+define( 'HURRRY_VERSION', '1.7.0' );
 define( 'HURRRY_PLUGIN_FILE', __FILE__ );
 define( 'HURRRY_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
 define( 'HURRRY_PLUGIN_URL', plugin_dir_url( __FILE__ ) );
@@ -32,6 +32,7 @@ require_once HURRRY_PLUGIN_DIR . 'includes/class-hurrry-gate.php';
 require_once HURRRY_PLUGIN_DIR . 'includes/class-hurrry-frontend.php';
 require_once HURRRY_PLUGIN_DIR . 'includes/class-hurrry-updater.php';
 require_once HURRRY_PLUGIN_DIR . 'includes/class-hurrry-order-sync.php';
+require_once HURRRY_PLUGIN_DIR . 'includes/class-hurrry-subscriptions.php';
 
 // Outside the WooCommerce check on purpose: a store must still receive updates
 // while WooCommerce is switched off.
@@ -70,6 +71,7 @@ add_action(
 		Hurrry_Gate::instance();
 		Hurrry_Frontend::instance();
 		Hurrry_Order_Sync::instance();
+		Hurrry_Subscriptions::instance();
 	}
 );
 

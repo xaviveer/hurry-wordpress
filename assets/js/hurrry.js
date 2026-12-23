@@ -27,7 +27,7 @@
 (function (window, document) {
   "use strict";
 
-  var SCRIPT_VERSION = "1.5.4";
+  var SCRIPT_VERSION = "1.7.0";
   var Hurrry = {};
 
   // ============================
@@ -2189,10 +2189,54 @@
    * start a new order. The server guard computes the very same id
    * (Hurrry_Payload::external_id), which is what lets it reuse this tab's URL.
    */
+  // Subscription plan the line was added with (Hurrry_Subscriptions puts it on the cart line in
+  // the shape Shopify uses in /cart.js, plus the interval as data). Null for a one-time line.
+  // Hurrry_Payload::selling_plan() is the literal PHP port: same fields, same order, same rules.
+  function sellingPlanOf(li, unitAmount) {
+    try {
+      var a = li && li.selling_plan_allocation;
+      var p = a && a.selling_plan;
+      if (!p || p.id === undefined || p.id === null || String(p.id) === "") return null;
+      if (p.recurring_deliveries === false || p.fixed_selling_plan === true) return null;
+      if (a.per_delivery_price > 0 && a.price > 0 && a.per_delivery_price !== a.price) return null;
+      var out = { id: String(p.id), name: String(p.name || "") };
+      var options = (p.options || [])
+        .map(function (o) {
+          return o && o.value ? String(o.value) : "";
+        })
+        .filter(Boolean)
+        .join(" / ");
+      if (options) out.options = options;
+      if (p.interval_count && p.interval_unit) {
+        out.intervalCount = Number(p.interval_count);
+        out.intervalUnit = String(p.interval_unit);
+      }
+      var base = Math.round(Number(a.compare_at_price) || 0);
+      if (base > 0 && base >= unitAmount) out.compareAtUnitAmount = base;
+      var adjustments = (p.price_adjustments || [])
+        .filter(function (x) {
+          return x && x.value_type && typeof x.value === "number";
+        })
+        .map(function (x) {
+          return { orderCount: x.order_count > 0 ? x.order_count : null, valueType: String(x.value_type), value: x.value };
+        });
+      if (adjustments.length) out.priceAdjustments = adjustments;
+      return out;
+    } catch (e) {
+      return null;
+    }
+  }
+
   function cartExternalId(cart) {
+    // The plan is part of the cart's content: a one-time line and a subscription line of the
+    // same product at the same price must not share an order. Lines without a plan keep the
+    // exact string they always had (Hurrry_Payload::external_id does the same).
     var contents = (cart.items || [])
       .map(function (li) {
-        return [li.id, li.quantity, li.line_price].join(":");
+        var plan = li.selling_plan_allocation && li.selling_plan_allocation.selling_plan;
+        var parts = [li.id, li.quantity, li.line_price];
+        if (plan && plan.id !== undefined && plan.id !== null) parts.push("sp" + plan.id);
+        return parts.join(":");
       })
       .join("|");
     return "CART-" + cartToken(cart) + "-" + hash36(contents + "|" + (cart.currency || ""));
@@ -2238,7 +2282,7 @@
       var unitAmount = qty > 0 ? Math.round(li.line_price / qty) : 0;
       var productId = li.sku && li.sku.length ? li.sku : String(li.product_id || li.id);
 
-      return {
+      var item = {
         productId: productId,
         sku: li.sku || "",
         variantId: li.variant_id ? String(li.variant_id) : "",
@@ -2248,6 +2292,9 @@
         unitAmount: unitAmount,
         taxAmount: 0,
       };
+      var sellingPlan = sellingPlanOf(li, unitAmount);
+      if (sellingPlan) item.sellingPlan = sellingPlan;
+      return item;
     });
 
     var payload = Object.assign(

@@ -44,7 +44,14 @@ class Hurrry_Payload {
 	public static function external_id( $cart ) {
 		$parts = array();
 		foreach ( (array) ( isset( $cart['items'] ) ? $cart['items'] : array() ) as $li ) {
-			$parts[] = (int) $li['id'] . ':' . (int) $li['quantity'] . ':' . (int) $li['line_price'];
+			$part = (int) $li['id'] . ':' . (int) $li['quantity'] . ':' . (int) $li['line_price'];
+			// The subscription plan is part of the cart's content (same rule as cartExternalId in
+			// hurrry.js): a one-time line and a subscription line must not share an order. Lines
+			// without a plan keep the exact string they always had.
+			if ( isset( $li['selling_plan_allocation']['selling_plan']['id'] ) ) {
+				$part .= ':sp' . $li['selling_plan_allocation']['selling_plan']['id'];
+			}
+			$parts[] = $part;
 		}
 		$contents = implode( '|', $parts );
 		$currency = isset( $cart['currency'] ) ? (string) $cart['currency'] : '';
@@ -57,6 +64,67 @@ class Hurrry_Payload {
 		}
 
 		return 'CART-' . $token . '-' . self::hash36( $contents . '|' . $currency );
+	}
+
+	/**
+	 * Subscription plan of a cart line as Hurrry needs it, or null for a one-time line.
+	 * Literal port of sellingPlanOf() in hurrry.js: same fields, same order, same rules.
+	 *
+	 * @param array $li          Line in /cart.js shape.
+	 * @param int   $unit_amount Unit price of the line, in minor units.
+	 * @return array|null
+	 */
+	public static function selling_plan( $li, $unit_amount ) {
+		$a = isset( $li['selling_plan_allocation'] ) && is_array( $li['selling_plan_allocation'] ) ? $li['selling_plan_allocation'] : null;
+		$p = $a && isset( $a['selling_plan'] ) && is_array( $a['selling_plan'] ) ? $a['selling_plan'] : null;
+		if ( ! $p || ! isset( $p['id'] ) || '' === (string) $p['id'] ) {
+			return null;
+		}
+		if ( ( isset( $p['recurring_deliveries'] ) && false === $p['recurring_deliveries'] ) || ( isset( $p['fixed_selling_plan'] ) && true === $p['fixed_selling_plan'] ) ) {
+			return null;
+		}
+		$price        = isset( $a['price'] ) ? (int) $a['price'] : 0;
+		$per_delivery = isset( $a['per_delivery_price'] ) ? (int) $a['per_delivery_price'] : 0;
+		if ( $per_delivery > 0 && $price > 0 && $per_delivery !== $price ) {
+			return null;
+		}
+
+		$out = array(
+			'id'   => (string) $p['id'],
+			'name' => isset( $p['name'] ) ? (string) $p['name'] : '',
+		);
+		$options = array();
+		foreach ( (array) ( isset( $p['options'] ) ? $p['options'] : array() ) as $o ) {
+			if ( is_array( $o ) && ! empty( $o['value'] ) ) {
+				$options[] = (string) $o['value'];
+			}
+		}
+		if ( $options ) {
+			$out['options'] = implode( ' / ', $options );
+		}
+		if ( ! empty( $p['interval_count'] ) && ! empty( $p['interval_unit'] ) ) {
+			$out['intervalCount'] = (int) $p['interval_count'];
+			$out['intervalUnit']  = (string) $p['interval_unit'];
+		}
+		$base = isset( $a['compare_at_price'] ) ? (int) round( (float) $a['compare_at_price'] ) : 0;
+		if ( $base > 0 && $base >= (int) $unit_amount ) {
+			$out['compareAtUnitAmount'] = $base;
+		}
+		$adjustments = array();
+		foreach ( (array) ( isset( $p['price_adjustments'] ) ? $p['price_adjustments'] : array() ) as $x ) {
+			if ( ! is_array( $x ) || empty( $x['value_type'] ) || ! isset( $x['value'] ) || ! is_numeric( $x['value'] ) ) {
+				continue;
+			}
+			$adjustments[] = array(
+				'orderCount' => ! empty( $x['order_count'] ) && (int) $x['order_count'] > 0 ? (int) $x['order_count'] : null,
+				'valueType'  => (string) $x['value_type'],
+				'value'      => $x['value'] + 0,
+			);
+		}
+		if ( $adjustments ) {
+			$out['priceAdjustments'] = $adjustments;
+		}
+		return $out;
 	}
 
 	/**
@@ -87,7 +155,7 @@ class Hurrry_Payload {
 				$image = (string) $li['featured_image']['url'];
 			}
 
-			$items[] = array(
+			$item = array(
 				'productId'  => $product_id,
 				'sku'        => $sku,
 				'variantId'  => ! empty( $li['variant_id'] ) ? (string) (int) $li['variant_id'] : '',
@@ -97,6 +165,11 @@ class Hurrry_Payload {
 				'unitAmount' => (int) round( $line_price / $qty ),
 				'taxAmount'  => 0,
 			);
+			$plan = self::selling_plan( $li, $item['unitAmount'] );
+			if ( null !== $plan ) {
+				$item['sellingPlan'] = $plan;
+			}
+			$items[] = $item;
 		}
 
 		$payload = array(
